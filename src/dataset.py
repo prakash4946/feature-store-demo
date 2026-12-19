@@ -46,7 +46,10 @@ def generate(n_users: int = 50, seed: int = 5):
         entity = f"user-{u:03d}"
         spend = rng.uniform(20, 200)
         history: dict[int, dict[str, float]] = {}
-        for day in range(0, 61, 5):
+        # Some users go inactive, so online features go stale for them and
+        # freshness metrics have something real to report.
+        active_until = rng.choice([35, 45, 55, 60, 60, 60])
+        for day in range(0, active_until + 1, 5):
             spend = max(0.0, spend + rng.gauss(0, 25))          # random walk
             values = {
                 "spend_7d": round(spend, 2),
@@ -59,8 +62,8 @@ def generate(n_users: int = 50, seed: int = 5):
             for name, value in values.items():
                 events.append(FeatureEvent(entity, name, value, ts(day), ts(day + lag)))
         for day in LABEL_DAYS:
-            # Label depends on features as of that day (churn-like rule + noise).
-            v = history[day]
+            # Label depends on latest features as of that day (churn-like rule).
+            v = history[max(d for d in history if d <= day)]
             score = v["days_since_login"] - 0.02 * v["spend_7d"] + rng.gauss(0, 2)
             labels.append(LabelEvent(entity, ts(day), int(score > 4)))
     return events, labels

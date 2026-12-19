@@ -1,0 +1,97 @@
+{
+  "data": "synthetic feature/label events (seeded); ~15% arrive 3 days late",
+  "n_events_ingested": 1728,
+  "n_label_rows": 150,
+  "label_positive_rate": 0.5467,
+  "point_in_time_join": {
+    "respect_ingestion": true,
+    "future_leakage_violations": 0,
+    "missing_values_per_feature": {
+      "spend_7d": 0,
+      "txn_count_7d": 0,
+      "days_since_login": 0
+    },
+    "example_row": {
+      "entity_id": "user-000",
+      "label_ts": "2026-01-31T00:00:00+00:00",
+      "label": 0,
+      "spend_7d": 131.95,
+      "spend_7d__event_ts": "2026-01-26T00:00:00+00:00",
+      "txn_count_7d": 6.0,
+      "txn_count_7d__event_ts": "2026-01-26T00:00:00+00:00",
+      "days_since_login": 2.0,
+      "days_since_login__event_ts": "2026-01-26T00:00:00+00:00"
+    }
+  },
+  "naive_latest_join_leakage": {
+    "rows_where_naive_differs_from_pit": {
+      "spend_7d": 91,
+      "txn_count_7d": 81,
+      "days_since_login": 83
+    },
+    "note": "each differing value is a future feature value the naive join would have trained on"
+  },
+  "online_lookup_example": {
+    "entity_id": "user-000",
+    "features": {
+      "days_since_login": {
+        "value": 5.0,
+        "event_ts": "2026-03-02T00:00:00+00:00"
+      },
+      "spend_7d": {
+        "value": 320.49,
+        "event_ts": "2026-03-02T00:00:00+00:00"
+      },
+      "txn_count_7d": {
+        "value": 17.0,
+        "event_ts": "2026-03-02T00:00:00+00:00"
+      }
+    }
+  },
+  "freshness_at_day_60": {
+    "days_since_login": {
+      "entities": 50,
+      "mean_age_days": 7.4,
+      "max_age_days": 25.0,
+      "pct_within_sla": 66.0,
+      "sla_days": 7.0
+    },
+    "spend_7d": {
+      "entities": 50,
+      "mean_age_days": 7.4,
+      "max_age_days": 25.0,
+      "pct_within_sla": 66.0,
+      "sla_days": 7.0
+    },
+    "txn_count_7d": {
+      "entities": 50,
+      "mean_age_days": 7.4,
+      "max_age_days": 25.0,
+      "pct_within_sla": 66.0,
+      "sla_days": 7.0
+    }
+  },
+  "freshness_at_day_75": {
+    "days_since_login": {
+      "entities": 50,
+      "mean_age_days": 22.4,
+      "max_age_days": 40.0,
+      "pct_within_sla": 0.0,
+      "sla_days": 7.0
+    },
+    "spend_7d": {
+      "entities": 50,
+      "mean_age_days": 22.4,
+      "max_age_days": 40.0,
+      "pct_within_sla": 0.0,
+      "sla_days": 7.0
+    },
+    "txn_count_7d": {
+      "entities": 50,
+      "mean_age_days": 22.4,
+      "max_age_days": 40.0,
+      "pct_within_sla": 0.0,
+      "sla_days": 7.0
+    }
+  }
+}
