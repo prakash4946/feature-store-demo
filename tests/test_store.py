@@ -1,7 +1,7 @@
 import unittest
 
 from src.dataset import FEATURES, FeatureEvent, LabelEvent, generate, ts
-from src.store import FeatureStore
+from src.store import MAX_FEATURES_PER_JOIN, FeatureStore
 
 
 def ev(entity, feature, value, event_day, ingest_day=None):
@@ -80,6 +80,36 @@ class TestOnlineStore(unittest.TestCase):
                 event_ts = row[f"{feature}__event_ts"]
                 if event_ts:
                     self.assertLessEqual(event_ts, row["label_ts"])
+
+
+class TestInputValidation(unittest.TestCase):
+    def test_non_finite_value_rejected_atomically(self):
+        store = FeatureStore(":memory:")
+        with self.assertRaisesRegex(ValueError, "finite"):
+            store.ingest([ev("user-1", "spend_7d", 1.0, 1),
+                          ev("user-1", "spend_7d", float("nan"), 2)])
+        self.assertEqual(store.event_count(), 0)
+
+    def test_bad_timestamp_and_empty_names_rejected(self):
+        store = FeatureStore(":memory:")
+        bad_ts = FeatureEvent("user-1", "spend_7d", 1.0, "not-a-date", ts(1))
+        with self.assertRaisesRegex(ValueError, "ISO-8601"):
+            store.ingest([bad_ts])
+        with self.assertRaises(ValueError):
+            store.ingest([ev("", "spend_7d", 1.0, 1)])
+        with self.assertRaises(ValueError):
+            store.ingest([ev("user-1", "x" * 300, 1.0, 1)])
+
+    def test_join_feature_count_bounded(self):
+        store = FeatureStore(":memory:")
+        with self.assertRaisesRegex(ValueError, "features per join"):
+            store.point_in_time_join([], ["f"] * (MAX_FEATURES_PER_JOIN + 1))
+
+    def test_generate_user_count_bounded(self):
+        with self.assertRaises(ValueError):
+            generate(n_users=-1)
+        with self.assertRaises(ValueError):
+            generate(n_users=100_001)
 
 
 if __name__ == "__main__":
