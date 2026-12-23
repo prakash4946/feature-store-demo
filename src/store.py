@@ -12,11 +12,40 @@ reproducible semantics.
 """
 from __future__ import annotations
 
+import math
 import sqlite3
 from datetime import datetime
 from pathlib import Path
 
 from .dataset import FeatureEvent, LabelEvent
+
+MAX_EVENTS_PER_INGEST = 100_000
+MAX_LABELS_PER_JOIN = 100_000
+MAX_FEATURES_PER_JOIN = 256
+MAX_NAME_LENGTH = 256
+
+
+def _check_name(value, field):
+    if not isinstance(value, str) or not value or len(value) > MAX_NAME_LENGTH:
+        raise ValueError(f"{field} must be a non-empty string of at most "
+                         f"{MAX_NAME_LENGTH} characters")
+
+
+def _check_join_inputs(labels, feature_names):
+    if len(labels) > MAX_LABELS_PER_JOIN:
+        raise ValueError(f"at most {MAX_LABELS_PER_JOIN} labels per join")
+    if len(feature_names) > MAX_FEATURES_PER_JOIN:
+        raise ValueError(f"at most {MAX_FEATURES_PER_JOIN} features per join")
+    for feature in feature_names:
+        _check_name(feature, "feature_name")
+
+
+def _check_timestamp(value, field):
+    _check_name(value, field)
+    try:
+        datetime.fromisoformat(value)
+    except ValueError as exc:
+        raise ValueError(f"{field} must be an ISO-8601 timestamp") from exc
 
 
 class FeatureStore:
@@ -44,6 +73,19 @@ class FeatureStore:
         The online value only moves forward: an old event arriving late does
         not overwrite a newer value.
         """
+        events = list(events)
+        if len(events) > MAX_EVENTS_PER_INGEST:
+            raise ValueError(f"at most {MAX_EVENTS_PER_INGEST} events per ingest")
+        # Validate the whole batch before writing anything, so a bad
+        # event cannot leave a partially-ingested batch behind.
+        for e in events:
+            _check_name(e.entity_id, "entity_id")
+            _check_name(e.feature_name, "feature_name")
+            if (not isinstance(e.value, (int, float))
+                    or isinstance(e.value, bool) or not math.isfinite(e.value)):
+                raise ValueError("feature value must be a finite number")
+            _check_timestamp(e.event_ts, "event_ts")
+            _check_timestamp(e.ingestion_ts, "ingestion_ts")
         inserted = 0
         with self.conn:
             for e in events:
@@ -74,6 +116,7 @@ class FeatureStore:
 
     def point_in_time_join(self, labels: list[LabelEvent], feature_names: list[str],
                            respect_ingestion: bool = True) -> list[dict]:
+        _check_join_inputs(labels, feature_names)
         rows = []
         for label in labels:
             row: dict = {"entity_id": label.entity_id, "label_ts": label.label_ts,
@@ -89,6 +132,7 @@ class FeatureStore:
     def naive_latest_join(self, labels: list[LabelEvent],
                           feature_names: list[str]) -> list[dict]:
         """The leaky baseline: latest value overall, ignoring label time."""
+        _check_join_inputs(labels, feature_names)
         rows = []
         for label in labels:
             row = {"entity_id": label.entity_id, "label_ts": label.label_ts,
@@ -111,6 +155,9 @@ class FeatureStore:
     # -- freshness -------------------------------------------------------------
     def freshness_metrics(self, now_ts: str, sla_days: float = 7.0) -> dict:
         """Per-feature staleness of the online store as of ``now_ts``."""
+        _check_timestamp(now_ts, "now_ts")
+        if not math.isfinite(sla_days) or sla_days < 0:
+            raise ValueError("sla_days must be finite and non-negative")
         now = datetime.fromisoformat(now_ts)
         metrics = {}
         features = [r[0] for r in self.conn.execute(

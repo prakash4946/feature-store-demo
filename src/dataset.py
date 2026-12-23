@@ -39,6 +39,9 @@ class LabelEvent:
 
 
 def generate(n_users: int = 50, seed: int = 5):
+    if not isinstance(n_users, int) or isinstance(n_users, bool) \
+            or not 0 <= n_users <= 100_000:
+        raise ValueError("n_users must be an integer in [0, 100000]")
     rng = random.Random(seed)
     events: list[FeatureEvent] = []
     labels: list[LabelEvent] = []
